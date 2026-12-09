@@ -15,7 +15,7 @@ class DistributionTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.folder = Path(self.temp.name)
+        self.folder = Path(self.temp.name).resolve()
         self.root = self.folder / 'svg-vectorizer'
         self.root.mkdir()
         entries = json.loads((package.ROOT / 'distribution-files.json').read_text())
@@ -59,11 +59,15 @@ class DistributionTests(unittest.TestCase):
             self.assertEqual(self.output.read_bytes(), b'previous archive')
 
     def test_missing_required_file_preserves_destination(self):
-        (self.root / 'LICENSE').unlink()
-        self.output.write_bytes(b'previous archive')
-        with self.assertRaises(ValueError):
-            package.build_archive(self.output, self.root)
-        self.assertEqual(self.output.read_bytes(), b'previous archive')
+        for name in ('LICENSE', 'skills/svg-create/SKILL.md'):
+            with self.subTest(name=name):
+                path = self.root / name
+                path.unlink()
+                self.output.write_bytes(b'previous archive')
+                with self.assertRaises(ValueError):
+                    package.build_archive(self.output, self.root)
+                self.assertEqual(self.output.read_bytes(), b'previous archive')
+                shutil.copyfile(package.ROOT / name, path)
 
     def test_missing_manifest_asset_is_rejected(self):
         path = self.root / 'distribution-files.json'

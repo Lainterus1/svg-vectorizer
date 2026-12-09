@@ -1,5 +1,6 @@
 // One short-lived process: dependency preflight, optimization and actual rendering.
 import fs from 'node:fs';
+import { inflateSync } from 'node:zlib';
 
 function fail(message) {
   process.stderr.write(`${message}\n`);
@@ -27,7 +28,19 @@ try {
     return {pixels: result.pixels, width: result.width, height: result.height,
       png: request.preview ? result.asPng().toString('base64') : undefined};
   };
-  const before = render(request.svg);
+  function difference(before, after) {
+    if (before.width !== after.width || before.height !== after.height) {
+      fail('Невалидный результат: SVGO изменил размеры изображения.');
+    }
+    let max = 0;
+    for (let i = 0; i < before.pixels.length; i++) {
+      max = Math.max(max, Math.abs(before.pixels[i] - after.pixels[i]));
+    }
+    return max;
+  }
+  // For authored documents the caller validates and bounds every viewport first.
+  const authorExport = request.action === 'author-export';
+  const before = authorExport ? null : render(request.svg);
   let svg = request.svg;
   if (optimizer) {
     // Explicit list: no removeHiddenElems/removeUselessDefs/removeViewBox or forced merge.
@@ -45,25 +58,46 @@ try {
       ],
     }).data;
   }
-  const after = optimizer ? render(svg) : before;
-  if (before.width !== after.width || before.height !== after.height) {
-    fail('Невалидный результат: SVGO изменил размеры изображения.');
-  }
-  // Reject any material rasterized change instead of silently accepting damaged artwork.
-  let maxDifference = 0;
-  // With --no-optimize these are the same render: avoid scanning up to 64M
-  // channels only to compare each byte with itself. Validation below still runs.
-  if (before !== after) {
-    for (let i = 0; i < before.pixels.length; i++) {
-      maxDifference = Math.max(maxDifference, Math.abs(before.pixels[i] - after.pixels[i]));
+  if (authorExport) {
+    // Preserve namespaces, CSS, text and preserveAspectRatio. Change only the
+    // outer viewport in these temporary render inputs, never the deliverable.
+    function atSize(xml, width, height) {
+      const setViewport = {name: 'deliveryViewport', fn: (root) => {
+        const outer = root.children.find(node => node.type === 'element');
+        if (!outer.attributes.viewBox) {
+          outer.attributes.viewBox = `0 0 ${parseFloat(outer.attributes.width)} ${parseFloat(outer.attributes.height)}`;
+        }
+        outer.attributes.width = String(width);
+        outer.attributes.height = String(height);
+      }};
+      const image = render(optimizer.optimize(xml, {plugins: [setViewport]}).data);
+      if (image.width !== width || image.height !== height) fail('Unexpected delivery viewport');
+      return image;
     }
+    const comparisons = [];
+    for (const [width, height] of request.sizes) {
+      const delta = difference(atSize(request.svg, width, height), atSize(svg, width, height));
+      if (delta > 2) fail(`Export changed pixels at ${width}x${height}: ${delta}/255 (limit 2)`);
+      comparisons.push({width, height, max_difference: delta});
+    }
+    await new Promise(resolve => process.stdout.write(JSON.stringify({svg, comparisons}), resolve));
+    process.exit(0);
   }
+  const after = optimizer ? render(svg) : before;
+  const maxDifference = difference(before, after);
   if (maxDifference > 2) {
     fail(`Невалидный результат: SVGO изменил отрисовку (разница канала ${maxDifference}/255). Попробуйте --no-optimize.`);
+  }
+  const expectedAlpha = request.alphaZlib && inflateSync(Buffer.from(request.alphaZlib, 'base64'));
+  if (expectedAlpha && expectedAlpha.length !== after.width * after.height) {
+    fail('Невалидный результат: размеры альфа-канала изменились.');
   }
   let visible = false;
   let opaque = true;
   for (let i = 3; i < after.pixels.length; i += 4) {
+    if (expectedAlpha && Math.abs(after.pixels[i] - expectedAlpha[(i - 3) / 4]) > 2) {
+      fail('Невалидный результат: прозрачность SVG отличается от исходного растра.');
+    }
     visible ||= after.pixels[i] > 0;
     opaque &&= after.pixels[i] === 255;
   }

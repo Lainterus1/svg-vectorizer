@@ -12,9 +12,11 @@ import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parent.parent
-REQUIRED = {'.codex-plugin/plugin.json', 'skills/vectorize/SKILL.md', 'LICENSE',
+REQUIRED = {'.codex-plugin/plugin.json', 'skills/vectorize/SKILL.md', 'skills/svg-create/SKILL.md', 'LICENSE',
             'requirements.txt', 'package.json', 'package-lock.json',
-            'scripts/vectorize.py', 'scripts/svg_tools.mjs', 'pyproject.toml',
+            'scripts/vectorize.py', 'scripts/svg_tools.mjs', 'scripts/author.py',
+            'scripts/author_delivery.py', 'scripts/author_geometry.py', 'scripts/author_preview.py',
+            'scripts/inspect_style.py', 'scripts/inspect_svg.py', 'pyproject.toml',
             'distribution-files.json', 'scripts/package_plugin.py'}
 
 

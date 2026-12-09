@@ -1,21 +1,21 @@
 # SVG Vectorizer privacy policy
 
-Updated: September 30, 2026
+Updated: December 9, 2026
 Publisher: **Daniil** ([Lainterus1 on GitHub](https://github.com/Lainterus1))
 Support and privacy contact: **gonchardaniil1998@gmail.com**
 
 This policy describes SVG Vectorizer's local implementation. It is separate from
 the policies of ChatGPT/Codex, Gmail and other services you choose to use.
 
-## Local image processing
+## Local artwork processing
 
-The plugin reads the PNG, JPEG or WebP image you select and the conversion options
-you provide. An image may contain personal data. The plugin does not need an account,
+The CLI reads the raster or SVG files you select, drawing instructions you supply,
+and the options you provide. Artwork may contain personal data. The CLI does not need an account,
 API key, contact list or information about the image's owner. Only process images
 you have the right to use.
 
-The purpose is to decode the raster, generate an SVG and validate its rendering.
-The CLI does not send your images, SVGs or conversion options to external services.
+The CLI traces raster images and creates, edits, inspects, renders and exports SVG
+artwork. It does not send artwork or options to an external service.
 Python and Node communicate locally through standard input/output. Dependency
 installation makes ordinary installer requests to PyPI/npm and their infrastructure.
 
@@ -25,9 +25,10 @@ are outside the standalone CLI.
 
 ## Files and retention
 
-The input stays unchanged. The output SVG remains at the path you choose until you
-delete it. A successful conversion replaces an existing output only after validation;
-it does not keep a backup of the previous successful result.
+Tracing and web export preserve their inputs. Editing and layout commands can update
+the selected SVG in place. Use a separate output path when you need to retain the
+original. A successful edit can write PNG review images alongside the result.
+Outputs and review files remain on disk until removed.
 
 A temporary SVG is removed after replacement or a handled error. An operating-system
 or process crash may leave a `.vectorize-*.svg` file beside the output. The plugin

@@ -4,16 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "codex-svg-vectorizer"
-version = "0.1.1"
-description = "Deterministic local raster to SVG pipeline for Codex"
+version = "0.5.0"
+description = "Create, edit, inspect, export and trace SVG artwork locally"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-dependencies = ["vtracer==1.0.0a4", "Pillow==12.3.0"]
+dependencies = ["vtracer==1.0.0a4", "Pillow==12.3.0", "picosvg==0.23.0", "cssselect2==0.10.1", "tinycss2==1.5.1", "skia-pathops==0.9.2"]
 
 [project.scripts]
 vectorize = "svg_vectorizer.vectorize:main"
+svg-author = "svg_vectorizer.author:main"
 
 [tool.setuptools]
 packages = ["svg_vectorizer"]

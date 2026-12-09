@@ -1,0 +1,53 @@
+name: Check package
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: '1'
+
+jobs:
+  package:
+    name: ${{ matrix.os }} · Python ${{ matrix.python }} · Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, python: '3.10', node: '20' }
+          - { os: ubuntu-24.04, python: '3.12', node: '24' }
+          - { os: windows-2025, python: '3.12', node: '24' }
+          - { os: macos-15, python: '3.12', node: '24' }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Extract the source package
+        run: |
+          python scripts/package_plugin.py -o dist/svg-vectorizer.zip
+          python -m zipfile -e dist/svg-vectorizer.zip dist/unpacked
+      - name: Install and exercise both CLIs
+        working-directory: dist/unpacked
+        run: |
+          python -m pip install --only-binary=:all: -r requirements.txt -e .
+          python -m pip check
+          npm ci --ignore-scripts --no-audit --no-fund
+          vectorize --help
+          svg-author --help
+          python -m unittest discover -s specs -v
+          python -m unittest discover -s tests -v
+          python -m tests.smoke --output-dir build/smoke

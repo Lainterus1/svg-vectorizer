@@ -9,28 +9,29 @@ Linux/macOS:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
+.venv/bin/python -m pip install --only-binary=:all: -r requirements.txt -e .
 npm ci --ignore-scripts
-.venv/bin/python scripts/vectorize.py input.png -o output.svg --preset logo
+.venv/bin/vectorize input.png -o output.svg --preset logo
+.venv/bin/svg-author --help
 ```
 
 Windows PowerShell:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt -e .
 npm.cmd ci --ignore-scripts
-.\.venv\Scripts\python.exe scripts/vectorize.py input.png -o output.svg --preset logo
+.\.venv\Scripts\vectorize.exe input.png -o output.svg --preset logo
+.\.venv\Scripts\svg-author.exe --help
 ```
 
-For an optional `vectorize` command, install the editable CLI with the environment's
-Python: `python -m pip install -e .`. Reinstall it if the source directory moves.
-A standalone wheel with bundled Node dependencies is not provided.
+The editable install supplies both commands. Reinstall it if the source directory moves.
+Both commands use Node dependencies from this directory.
 
-Pinned runtime: VTracer **1.0.0a4** (prerelease), Pillow **12.3.0**, SVGO **4.1.0**,
-resvg-js **2.6.2**. Python 3.10+ and Node.js 20+ are required. Binary dependency
-availability can vary by platform. Current verification covers Linux; earlier Windows
-results do not establish support for each new revision.
+Python 3.10+ and Node.js 20+ are required. [Python requirements](../requirements.txt)
+and the [Node lockfile](../package-lock.json) record the runtime versions. VTracer
+1.0.0a4 is a pinned prerelease. See the [release notes](https://github.com/Lainterus1/svg-vectorizer/releases/latest)
+for tested Python, Node and OS combinations.
 
 ## Options
 
@@ -53,18 +54,19 @@ Use quoted absolute paths when paths contain spaces. User options override prese
 
 | Preset | Input colors | Simplify | Speckle | Scale |
 |---|---:|---:|---:|---:|
-| `logo` | 8 | 7 | 8 | 1 |
+| `logo` | 8 | 7 | size-based, 0–8 | 1 |
 | `icon` | 6 | 8 | 4 | 1 |
 | `illustration` | 128 | 2 | size-based, 0–4 | 2 |
 | `line-art` | 2 | 1 | 2 | 1 |
 
-`auto` uses a bounded pixel sample. Nearly monochrome artwork is classified as line art;
-low-color artwork becomes an icon up to 256 px, otherwise a logo; the remainder becomes
-an illustration. This is a heuristic, and an explicit preset is often better.
+`auto` uses a bounded pixel sample. Nearly gray artwork with both dark ink and a
+light background can qualify as line art. Low-color artwork becomes an icon up to
+256 px, otherwise a logo. The remainder becomes an illustration.
 
 Illustration uses Lanczos upscaling before median-cut quantization, stacked VTracer tracing
 and SVGO. Its speckle threshold is `min(4, max(width, height) // 320)` source pixels.
-Explicit `--filter-speckle` overrides it. Speckle scales once with the tracing scale.
+Logo tracing uses `min(8, min(width, height) // 8)`. Explicit `--filter-speckle`
+overrides the preset threshold. Speckle scales once with the tracing scale.
 
 The simplify scale is not a pixel-error guarantee. Illustration uses a length threshold
 of `(2.5 + 0.25 × simplify) × scale` and extra simplification `simplify × scale / 4`;
@@ -78,7 +80,8 @@ not centerline strokes. An opaque white background stays white.
 - EXIF orientation is applied without modifying the input. Animated images are rejected
 - Input and upscaled images are limited to 16 megapixels. Illustration at 2× requires
   an input of at most 4 megapixels; choose `--scale 1` explicitly for larger images
-- Transparency is represented with a vector luminance mask, never an embedded raster
+- Transparency uses a vector luminance mask on the input pixel grid. The rendered
+  alpha channel must stay within 2/255 of the source
 - Only the generated SVG element/attribute subset is accepted. Active content, external
   references, arbitrary CSS, DTDs, entities and processing instructions are rejected
 - Before/after SVGO renders must differ by no more than 2/255 in any channel. An opaque
@@ -103,6 +106,7 @@ conversion, and failures are never replaced with hand-drawn paths or embedded PN
 From the plugin root, using its Python environment:
 
 ```bash
+python -m unittest discover -s specs -v
 python -m unittest discover -s tests -v
 python -m tests.smoke --output-dir /path/to/smoke-results
 python scripts/package_plugin.py -o dist/svg-vectorizer.zip
@@ -112,5 +116,5 @@ The tests exercise actual VTracer, SVGO and resvg, including transparency, palet
 EXIF, presets, failures and output preservation. Fast standard-library tests can run without
 native dependencies: `python -m unittest tests.test_validation tests.test_distribution -v`.
 
-See [distribution](DISTRIBUTION.md), [privacy](PRIVACY.md) and the
+See [authoring](authoring.md), [distribution](DISTRIBUTION.md), [privacy](PRIVACY.md) and the
 [reproducible visual example](../examples/README.md).
