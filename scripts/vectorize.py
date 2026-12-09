@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import importlib
 import json
 import math
@@ -10,10 +12,12 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import warnings
+import zlib
 import xml.etree.ElementTree as ET
 
 SVG = "http://www.w3.org/2000/svg"
@@ -21,7 +25,7 @@ ET.register_namespace("", SVG)
 ROOT = Path(__file__).resolve().parent.parent
 BRIDGE = Path(__file__).resolve().with_name("svg_tools.mjs")
 MAX_PIXELS = 16_000_000
-# Closed subset emitted by this pipeline, not a general-purpose SVG sanitizer.
+# Closed subset emitted by the tracing pipeline.
 SVG_ATTRIBUTES = {
     f"{{{SVG}}}svg": {"width", "height", "viewBox"},
     f"{{{SVG}}}g": {"transform", "mask"},
@@ -106,8 +110,9 @@ def choose_preset(image):
     if not pixels:
         return "icon"
     gray = sum(max(p[:3]) - min(p[:3]) <= 12 for p in pixels) / len(pixels)
-    extremes = sum(max(p[:3]) < 80 or min(p[:3]) > 190 for p in pixels) / len(pixels)
-    if gray > 0.98 and extremes > 0.9:
+    dark = sum(max(p[:3]) < 80 for p in pixels)
+    light = sum(min(p[:3]) > 190 for p in pixels)
+    if gray > 0.98 and dark and light and (dark + light) / len(pixels) > 0.9:
         return "line-art"
     colors = len({tuple(v // 16 for v in p[:3]) for p in pixels})
     if colors <= 16:
@@ -147,7 +152,7 @@ def validate_path(data):
 def validate_svg(svg, size):
     """Validate our generated SVG subset; rendering is checked separately by resvg."""
     if re.search(r"<!DOCTYPE|<!ENTITY|<\?(?!xml\s)", svg, re.I):
-        raise VectorizeError("Невалидный SVG: DTD/entities/processing instructions не разрешены.")
+        raise VectorizeError("Невалидный SVG: DTD, XML-сущности и инструкции обработки не разрешены.")
     try:
         root = ET.fromstring(svg)
     except ET.ParseError as error:
@@ -171,12 +176,9 @@ def validate_svg(svg, size):
             ids.add(identity)
         for key, value in element.attrib.items():
             if key != "id" and key not in SVG_ATTRIBUTES[element.tag]:
-                raise VectorizeError("Невалидный SVG: активное или внешнее содержимое, неизвестный атрибут.")
-            # CSS URL functions are case-insensitive and may contain escapes/comments.
-            # Do not attempt to sanitize arbitrary CSS: only our fixed mask declaration
-            # and literal colors are generated. Reject everything else before rendering.
+                raise VectorizeError("Невалидный SVG: неизвестный атрибут или активное содержимое.")
             if key == "style" and value != "mask-type:luminance":
-                raise VectorizeError("Невалидный SVG: активное или внешнее содержимое в style.")
+                raise VectorizeError("Невалидный SVG: неподдерживаемое содержимое в style.")
             if key == "fill" and not re.fullmatch(r"#[0-9A-Fa-f]{3}(?:[0-9A-Fa-f]{3})?|[A-Za-z]+", value):
                 raise VectorizeError("Невалидный SVG: внешняя ссылка или неизвестный fill.")
             if key == "mask":
@@ -207,6 +209,35 @@ def trace(image, engine, settings):
         raise VectorizeError(f"Ошибка векторизации VTracer: {error}") from error
 
 
+def opacity_group(root, alpha):
+    """Vectorize equal-opacity runs on the original pixel grid."""
+    pixels = alpha.tobytes()
+    digest = hashlib.sha256(pixels).hexdigest()
+    mask_id = f"alpha-{alpha.width}x{alpha.height}-{digest}"
+    defs = ET.SubElement(root, f"{{{SVG}}}defs")
+    mask = ET.SubElement(defs, f"{{{SVG}}}mask", {
+        "id": mask_id, "maskUnits": "userSpaceOnUse", "maskContentUnits": "userSpaceOnUse",
+        "x": "0", "y": "0", "width": str(alpha.width), "height": str(alpha.height),
+        "style": "mask-type:luminance", "color-interpolation": "sRGB",
+    })
+    paths = {}
+    y = 0
+    while y < alpha.height:
+        row = pixels[y * alpha.width:(y + 1) * alpha.width]
+        bottom = y + 1
+        while bottom < alpha.height and pixels.startswith(row, bottom * alpha.width):
+            bottom += 1
+        for run in re.finditer(rb"(.)\1*", row, re.DOTALL):
+            level = row[run.start()]
+            if level:
+                width = run.end() - run.start()
+                paths.setdefault(level, []).append(f"M{run.start()} {y}h{width}v{bottom-y}h{-width}Z")
+        y = bottom
+    for level, rectangles in paths.items():
+        ET.SubElement(mask, f"{{{SVG}}}path", {"fill": "#" + f"{level:02x}" * 3, "d": "".join(rectangles)})
+    return ET.SubElement(root, f"{{{SVG}}}g", {"mask": f"url(#{mask_id})"})
+
+
 def build_svg(image, preset, engine, colors=None, simplify=None, filter_speckle=None, scale=None):
     from PIL import Image, ImageOps
     config = PRESETS[preset]
@@ -214,6 +245,8 @@ def build_svg(image, preset, engine, colors=None, simplify=None, filter_speckle=
     colors = config["colors"] if colors is None else colors
     simplify = config["simplify"] if simplify is None else simplify
     speckle = config["speckle"] if filter_speckle is None else filter_speckle
+    if filter_speckle is None and preset == "logo":
+        speckle = min(speckle, min(image.size) // 8)
     if speckle is None:
         # Noise filtering must track source resolution: preserve tiny illustrations,
         # reach the selected B threshold (4 source px) at a 1280 px longest side.
@@ -232,13 +265,16 @@ def build_svg(image, preset, engine, colors=None, simplify=None, filter_speckle=
     width, height = image.size
     root = ET.Element(f"{{{SVG}}}svg", {"width": str(width), "height": str(height),
                                      "viewBox": f"0 0 {width} {height}"})
+    source_alpha = image.getchannel("A")
+    low, high = source_alpha.getextrema()
+    if high == 0:
+        return ET.tostring(root, encoding="unicode")
+    group = opacity_group(root, source_alpha) if low < 255 else root
     # RGBA Lanczos resampling uses premultiplied alpha, preventing invisible RGB
     # from bleeding into visible edges. The final SVG keeps the original viewport.
     if scale != 1:
         image = image.resize((width * scale, height * scale), Image.Resampling.LANCZOS)
     alpha = image.getchannel("A")
-    if alpha.getextrema()[1] == 0:
-        return ET.tostring(root, encoding="unicode")
     rgb = image.convert("RGB")
     # Invisible RGB must not pollute palette or create thousands of irrelevant paths.
     hidden = alpha.point(lambda a: 255 if a == 0 else 0)
@@ -248,20 +284,8 @@ def build_svg(image, preset, engine, colors=None, simplify=None, filter_speckle=
     if visible:
         from collections import Counter
         rgb.paste(Counter(visible).most_common(1)[0][0], mask=hidden)
-    canvas = ET.SubElement(root, f"{{{SVG}}}g", {"transform": f"scale({1 / scale:g})"}) if scale != 1 else root
-    group = canvas
-    if alpha.getextrema()[0] < 255:
-        # Keep an explicit alpha mask: preserve holes and partial opacity without
-        # depending on the engine's color-cluster transparency handling.
-        defs = ET.SubElement(canvas, f"{{{SVG}}}defs")
-        mask = ET.SubElement(defs, f"{{{SVG}}}mask", {
-            "id": "alpha", "maskUnits": "userSpaceOnUse", "maskContentUnits": "userSpaceOnUse",
-            "x": "0", "y": "0", "width": str(image.width), "height": str(image.height),
-            "style": "mask-type:luminance", "color-interpolation": "sRGB",
-        })
-        mask_settings = dict(settings, filter_speckle=0, mode="pixel", simplify=None, path_precision=5)
-        mask.extend(trace(alpha.convert("RGB"), engine, mask_settings))
-        group = ET.SubElement(canvas, f"{{{SVG}}}g", {"mask": "url(#alpha)"})
+    if scale != 1:
+        group = ET.SubElement(group, f"{{{SVG}}}g", {"transform": f"scale({1 / scale:g})"})
     if preset == "line-art":
         gray = ImageOps.autocontrast(rgb.convert("L"))
         rgb = gray.point(lambda p: 0 if p < 180 else 255).convert("RGB")
@@ -318,18 +342,23 @@ def vectorize(input_file, output_file, *, preset="auto", colors=None, simplify=N
     engine = python_dependency("vtracer", "VTracer", "vtracer==1.0.0a4")
     if not hasattr(engine, "Config"):
         raise VectorizeError(f'Несовместимый API VTracer. Выполните "{sys.executable}" -m pip install vtracer==1.0.0a4.')
-    node_tools({"action": "check", "optimize": optimize})
+    # On small traces the render call can report a missing dependency cheaply.
+    if image.width * image.height * scale**2 > 256 * 256:
+        node_tools({"action": "check", "optimize": optimize})
     if verbose:
         print(f"preset={preset}; colors={colors or PRESETS[preset]['colors']}; scale={scale}; VTracer -> "
               f"{'SVGO -> ' if optimize else ''}XML/resvg validation", file=sys.stderr)
     svg = build_svg(image, preset, engine, colors, simplify, filter_speckle, scale)
     validate_svg(svg, image.size)
-    checked = node_tools({"svg": svg, "optimize": optimize})
+    request = {"svg": svg, "optimize": optimize}
+    alpha = image.getchannel("A")
+    if alpha.getextrema()[0] < 255:
+        request["alphaZlib"] = base64.b64encode(zlib.compress(alpha.tobytes(), 1)).decode("ascii")
+    checked = node_tools(request)
     validate_svg(checked["svg"], image.size)
-    alpha_min, alpha_max = image.getchannel("A").getextrema()
-    if not checked["visible"] and alpha_max > 0:
+    if not checked["visible"] and alpha.getextrema()[1] > 0:
         raise VectorizeError("Невалидный результат: изображение стало пустым. Попробуйте --filter-speckle 0.")
-    if alpha_min == 255 and not checked["opaque"]:
+    if alpha.getextrema()[0] == 255 and not checked["opaque"]:
         raise VectorizeError("Невалидный результат: в непрозрачном изображении появились прозрачные щели.")
     # All checks finish before touching an existing destination. Same-volume replace.
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -339,6 +368,14 @@ def vectorize(input_file, output_file, *, preset="auto", colors=None, simplify=N
                                          dir=output.parent, prefix=".vectorize-", suffix=".svg", delete=False) as stream:
             temporary = Path(stream.name)
             stream.write(checked["svg"] + "\n")
+        if os.name == "posix":
+            try:
+                mode = output.lstat().st_mode
+            except FileNotFoundError:
+                pass  # A new output keeps the temporary file's private mode.
+            else:
+                if stat.S_ISREG(mode):
+                    temporary.chmod(mode & 0o777)
         os.replace(temporary, output)
     finally:
         if temporary and temporary.exists():

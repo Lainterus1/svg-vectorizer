@@ -1,77 +1,35 @@
-# Install and package the plugin
+# Install and package SVG Vectorizer
 
-SVG Vectorizer is a standalone skills-only plugin. Its source lives at
-[Lainterus1/svg-vectorizer](https://github.com/Lainterus1/svg-vectorizer).
-Publishing source on GitHub does not mean the plugin is listed in OpenAI's directory.
+## Install in Codex
 
-## Use with ChatGPT/Codex
+1. Download the source ZIP from [GitHub Releases](https://github.com/Lainterus1/svg-vectorizer/releases/latest) and extract it to a persistent directory. The plugin manifest is `.codex-plugin/plugin.json` at the archive root.
+2. In your supported Codex client, ask Plugin Creator to add the extracted folder to your personal marketplace. Give it the absolute path and ask it to preserve existing catalogue entries. If you already registered your marketplace, install the plugin with `codex plugin add --json svg-vectorizer@<marketplace-name>`. The result includes the installed folder as `installedPath`.
+3. Install the Python and Node dependencies in that installed folder using the [CLI setup](USAGE.md#install). Open a new Codex task so it discovers both skills.
+4. Ask Codex to trace a supplied PNG, or to draw an editable SVG and move a named part. You can inspect the `SKILL.md` it selected to confirm that the task used the installed copy.
 
-The plugin uses `.codex-plugin/plugin.json` and `skills/vectorize/SKILL.md`.
-The [official packaging guide](https://developers.openai.com/plugins/build/plugins)
-continues to support this compatibility layout.
+[Tracing skill](../skills/vectorize/SKILL.md) · [Authoring skill](../skills/svg-create/SKILL.md) · [Codex plugin guide](https://developers.openai.com/plugins/build/plugins)
 
-Install the Python/Node dependencies with [USAGE](USAGE.md), then use Plugin Creator
-in a supported client to add this existing folder to your personal marketplace.
-Give its absolute path and ask it to preserve other marketplace entries. Only authorize
-the local installation changes you intend to make. A working CLI does not itself register
-a plugin, and local execution/dependency availability differs between clients.
+## Update from 0.1.1
 
-For an unregistered local test, point the agent directly at
-`skills/vectorize/SKILL.md` and supply the input image. Test discovery, invocation and
-file delivery in your target client before claiming it is supported.
+Extract the new release into a new folder. Point your existing marketplace entry at that folder, then install the updated version with the same plugin selector. Repeat dependency setup in the newly installed folder and open a new task. Confirm that the client reports `0.5.0` and offers both skills. For a CLI checkout, reinstall the editable package and run `npm ci --ignore-scripts` from the updated source directory.
+
+Keep your artwork in your project directory. For recovery, keep the previous plugin folder until both workflows pass. Repoint the marketplace entry and reinstall that copy if recovery is needed.
 
 ## Build a clean ZIP
 
-From the plugin root:
-
 ```bash
-python -m unittest discover -s tests -v
-python -m tests.smoke --output-dir /path/to/smoke-results
-python scripts/package_plugin.py -o dist/svg-vectorizer.zip
+.venv/bin/python -m unittest discover -s specs -v
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python -m tests.smoke --output-dir build/smoke
+.venv/bin/python scripts/package_plugin.py -o dist/svg-vectorizer.zip
 ```
 
-The ZIP contains only exact paths in `distribution-files.json`: the manifest, skill,
-runtime source, dependency pins, license, docs, tests and demo assets. Plugin files sit
-at the archive root, with no extra wrapper directory. It excludes virtual environments,
-node_modules, Git metadata, private configuration and unlisted files.
+The builder packages exact paths from [distribution-files.json](../distribution-files.json), with plugin files at the archive root. It checks required files and manifest images and rejects unsafe paths, symbolic links and Windows reparse points. Archive ordering, entry modes and timestamps are fixed. Repeated builds with the same inputs in the same environment produce identical bytes. The builder prints the SHA-256.
 
-The builder rejects path traversal, symlinks, Windows reparse points, missing required
-files and missing referenced icons. It checks inputs before atomically replacing the
-ZIP. Fixed entry ordering, timestamps and permissions make repeated builds with the
-same input bytes reproducible in the same environment. The printed SHA-256 verifies
-transfer integrity, not a security audit.
-
-Extract into a new `svg-vectorizer` folder, install dependencies afresh and repeat the
-tests. The ZIP is a source package, not a portable virtual environment or a standalone
-Python wheel. Do not upload a review bundle in place of this plugin ZIP.
-
-## Submit to OpenAI yourself
-
-1. Open the [plugin portal](https://platform.openai.com/plugins) and choose the owning
-   organization/project and verified developer identity
-2. Upload `dist/svg-vectorizer.zip`, then resolve the actual Metadata & Skills findings
-3. Submit the checked package for review; publication is a separate step after approval
-
-Follow the [submission guide](https://developers.openai.com/plugins/deploy/submission)
-and [plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines).
-The selected verified identity controls the directory publisher name; the manifest
-alone does not verify an identity. This package has no MCP, app reference or hooks.
-Skills-only submission does not need invented MCP tool cases. The current submission
-guide says MCP cannot later be added to an existing skills-only plugin, so consider
-that boundary before the first submission if a server is genuinely planned.
-
-The public [privacy policy](PRIVACY.md) describes local processing and support email
-handling. Do not promise platform-wide privacy based solely on the local CLI.
-Windows/macOS native tests and end-to-end skill tests in each intended client remain
-separate from Linux CLI verification. A local validator cannot promise directory approval.
+Extract into a fresh directory, install dependencies and repeat the tests. The ZIP contains source and metadata. It depends on the documented Python and Node runtimes.
 
 ## License and provenance
 
-The original MIT license and copyright 2026 Lainterus1 are preserved. This standalone
-package was extracted from SVG Vectorizer sources previously maintained in HighGrade;
-there is no runtime dependency or included HighGrade adapter. Demo artwork is original
-project material. The plugin does not grant rights to other people's input images.
+The original MIT license and copyright 2026 Lainterus1 are preserved. SVG Vectorizer was extracted from the High Grade project. The package runs independently. The demo artwork is original project material.
 
-Dependencies are installed separately and retain their licenses: VTracer 1.0.0a4 —
-MIT OR Apache-2.0; Pillow 12.3.0 — MIT-CMU; SVGO 4.1.0 — MIT; resvg-js 2.6.2 — MPL-2.0.
-Bundling binaries or an environment would require a separate dependency-license review.
+Dependencies retain their own licenses. See the [requirements](../requirements.txt) and [Node package manifest](../package.json). GitHub Releases distributes the standalone package. OpenAI directory submission has its own [publishing workflow](https://developers.openai.com/plugins/deploy/submission).

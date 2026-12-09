@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="64" viewBox="0 0 96 64" role="img" aria-labelledby="caption">
+<title id="caption">Планетарий на холме</title>
+<metadata><entry xmlns="urn:studio:draft" frame="0">Palette, thumbnail and curve revision 00</entry>
+<entry xmlns="urn:studio:draft" frame="1">Palette, thumbnail and curve revision 01</entry>
+<entry xmlns="urn:studio:draft" frame="2">Palette, thumbnail and curve revision 02</entry>
+<entry xmlns="urn:studio:draft" frame="3">Palette, thumbnail and curve revision 03</entry>
+<entry xmlns="urn:studio:draft" frame="4">Palette, thumbnail and curve revision 04</entry>
+<entry xmlns="urn:studio:draft" frame="5">Palette, thumbnail and curve revision 05</entry>
+<entry xmlns="urn:studio:draft" frame="6">Palette, thumbnail and curve revision 06</entry>
+<entry xmlns="urn:studio:draft" frame="7">Palette, thumbnail and curve revision 07</entry>
+<entry xmlns="urn:studio:draft" frame="8">Palette, thumbnail and curve revision 08</entry>
+<entry xmlns="urn:studio:draft" frame="9">Palette, thumbnail and curve revision 09</entry>
+<entry xmlns="urn:studio:draft" frame="10">Palette, thumbnail and curve revision 10</entry>
+<entry xmlns="urn:studio:draft" frame="11">Palette, thumbnail and curve revision 11</entry>
+<entry xmlns="urn:studio:draft" frame="12">Palette, thumbnail and curve revision 12</entry>
+<entry xmlns="urn:studio:draft" frame="13">Palette, thumbnail and curve revision 13</entry>
+<entry xmlns="urn:studio:draft" frame="14">Palette, thumbnail and curve revision 14</entry>
+<entry xmlns="urn:studio:draft" frame="15">Palette, thumbnail and curve revision 15</entry>
+<entry xmlns="urn:studio:draft" frame="16">Palette, thumbnail and curve revision 16</entry>
+<entry xmlns="urn:studio:draft" frame="17">Palette, thumbnail and curve revision 17</entry>
+<entry xmlns="urn:studio:draft" frame="18">Palette, thumbnail and curve revision 18</entry>
+<entry xmlns="urn:studio:draft" frame="19">Palette, thumbnail and curve revision 19</entry>
+<entry xmlns="urn:studio:draft" frame="20">Palette, thumbnail and curve revision 20</entry>
+<entry xmlns="urn:studio:draft" frame="21">Palette, thumbnail and curve revision 21</entry>
+<entry xmlns="urn:studio:draft" frame="22">Palette, thumbnail and curve revision 22</entry>
+<entry xmlns="urn:studio:draft" frame="23">Palette, thumbnail and curve revision 23</entry>
+<entry xmlns="urn:studio:draft" frame="24">Palette, thumbnail and curve revision 24</entry>
+<entry xmlns="urn:studio:draft" frame="25">Palette, thumbnail and curve revision 25</entry>
+<entry xmlns="urn:studio:draft" frame="26">Palette, thumbnail and curve revision 26</entry>
+<entry xmlns="urn:studio:draft" frame="27">Palette, thumbnail and curve revision 27</entry>
+<entry xmlns="urn:studio:draft" frame="28">Palette, thumbnail and curve revision 28</entry>
+<entry xmlns="urn:studio:draft" frame="29">Palette, thumbnail and curve revision 29</entry>
+<entry xmlns="urn:studio:draft" frame="30">Palette, thumbnail and curve revision 30</entry>
+<entry xmlns="urn:studio:draft" frame="31">Palette, thumbnail and curve revision 31</entry>
+<entry xmlns="urn:studio:draft" frame="32">Palette, thumbnail and curve revision 32</entry>
+<entry xmlns="urn:studio:draft" frame="33">Palette, thumbnail and curve revision 33</entry>
+<entry xmlns="urn:studio:draft" frame="34">Palette, thumbnail and curve revision 34</entry>
+</metadata>
+<defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#171638"/><stop offset="1" stop-color="#483d74"/></linearGradient>
+  <clipPath id="window"><rect x="1" y="1" width="94" height="62" rx="13"/></clipPath>
+</defs>
+<g clip-path="url(#window)">
+  <rect id="night" width="96" height="64" fill="url(#sky)"/>
+  <path id="ground" fill="#23716a" d="M-4 55 Q21 44 55 53 T101 49 V68 H-4 Z"/>
+  <g id="observatory" fill="#f7d69b"><path d="M25 44 A19 19 0 0 1 63 44 Z"/><rect x="24" y="46" width="40" height="5" rx="1"/></g>
+  <g id="orbit" fill="none" stroke="#92c7ec" stroke-width="1.5"><path d="M14 37 Q31 0 76 18"/></g>
+  <circle id="planet" cx="75" cy="18" r="5" fill="#ff876e"/>
+  <g id="stars" fill="#f2eacc"><circle cx="14" cy="18" r="1.5"/><circle cx="66" cy="8" r="1"/><circle cx="84" cy="39" r="1.8"/></g>
+</g></svg>

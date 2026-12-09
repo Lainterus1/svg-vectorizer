@@ -1,2 +1,6 @@
 vtracer==1.0.0a4
 Pillow==12.3.0
+picosvg==0.23.0
+cssselect2==0.10.1
+tinycss2==1.5.1
+skia-pathops==0.9.2

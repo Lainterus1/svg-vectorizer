@@ -32,6 +32,7 @@ def main():
     assert abs(image.getpixel((145, 64))[3] - 128) <= 2, "partial opacity lost"
     assert image.getpixel((32, 64))[3] == 255, "opaque shape lost"
     (args.output_dir / "smoke-rendered.png").write_bytes(png)
+    report["output"] = output.name
     report["pipeline"] = ["raster", "VTracer", "SVGO", "XML + resvg validation", "output.svg"]
     (args.output_dir / "smoke-report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("SMOKE PASS: " + " -> ".join(report["pipeline"]))
