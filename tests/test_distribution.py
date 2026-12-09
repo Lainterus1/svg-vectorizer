@@ -15,7 +15,7 @@ class DistributionTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
-        self.folder = Path(self.temp.name)
+        self.folder = Path(self.temp.name).resolve()
         self.root = self.folder / 'svg-vectorizer'
         self.root.mkdir()
         entries = json.loads((package.ROOT / 'distribution-files.json').read_text())
